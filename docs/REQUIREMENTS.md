@@ -41,8 +41,12 @@ Cada unidad almacenará en base de datos su identificador, tipo, capacidad máxi
 
 ### 3.3. Panel Analítico y Dashboard (Móvil / Web Propietario y Co-Propietario)
 * **RF-07 (Autenticación y Roles):** Acceso protegido mediante credenciales y tokens **JWT** para el propietario y el co-propietario.
-* **RF-08 (Métricas Financieras):** Visualización de ingresos brutos por día/semana/mes, gastos estimados de gasolina de la Zodiac y beneficio neto.
-* **RF-09 (Estadísticas de Uso y Canales):**
+* **RF-08 (Panel de Control Rápido y Estado en Vivo):** Interfaz con botones de acceso directo y tarjetas visibles desde el móvil en la playa:
+  * **Botón / Vista «Alquiladas ahora mismo»:** Monitor en tiempo real de las pedaletas que están actualmente en el agua, hora prevista de regreso y unidades libres restantes en la arena.
+  * **Botón / Vista «Ganancias hoy»:** Caja diaria instantánea con los ingresos acumulados en la jornada actual, desglosados por cobros presenciales y online.
+  * **Botón / Vista «Estadísticas mes»:** Balance económico mensual con ingresos brutos, gastos acumulados de gasolina de la Zodiac y beneficio neto.
+  * **Accesos rápidos operativos:** Botones directos para registrar un *Alquiler en mano* o un *Repostaje de Zodiac* en dos toques.
+* **RF-09 (Analítica de Uso y Canales):**
   * Ranking de embarcaciones más alquiladas (comparativa entre pedaletas normales y con tobogán, y duración de 30 min vs. 1 h).
   * Porcentaje de clientes que reservan **Online** frente a alquileres **en mano (Presencial)** en la playa.
 
@@ -58,6 +62,7 @@ Cada unidad almacenará en base de datos su identificador, tipo, capacidad máxi
 ## 5. Diagrama de Arquitectura del Sistema
 
 ```mermaid
+%%{init: {'theme': 'default'}}%%
 flowchart TB
     classDef actor fill:#E8F4FD,stroke:#2980B9,stroke-width:2px,color:#1A252F
     classDef front fill:#D6EAF8,stroke:#3498DB,stroke-width:1.5px,color:#1A252F
@@ -75,21 +80,21 @@ flowchart TB
     subgraph Frontend ["Capa de Presentación (Frontend SPA - React)"]
         direction LR
         WebPublica["Portal Público de Reservas<br/>• Catálogo con fotos y capacidad<br/>• Consulta disponibilidad tiempo real<br/>• Reserva Online"]:::front
-        Dashboard["Dashboard Privado (JWT)<br/>• Alquiler presencial y gastos Zodiac<br/>• KPIs: Ganancias, Gasolina,<br/>% Online vs En Mano"]:::front
+        Dashboard["Dashboard Privado (JWT)<br/>• Botones: Alquiladas ahora | Ganancias hoy | Estadísticas mes<br/>• Acciones rápidas: + Alquiler en mano | + Gasolina Zodiac<br/>• Métricas: Ranking uso y % Online vs Presencial"]:::front
     end
 
     subgraph Backend ["Capa de Servicios (Backend API REST - .NET / C#)"]
         direction TB
-        Controllers["Controladores REST<br/>/api/pedaletas | /api/reservas<br/>/api/admin/estadisticas | /api/zodiac"]:::back
-        Services["Servicios de Negocio (Async / Await)<br/>• Tarifas: Normal (15€/20€) | Tobogán (18€/25€)<br/>• Asignación automática de unidad<br/>• Analítica y métricas financieras"]:::back
-        Concurrency["Gestor de Concurrencia (Transacciones + Lock)<br/>• Evita doble reserva simultánea<br/>• 1ª petición: 201 Created | Colisión: 409 Conflict"]:::conc
+        Controllers["Controladores REST<br/>/api/pedaletas | /api/reservas (/activas)<br/>/api/admin/estadisticas | /api/zodiac"]:::back
+        Services["Servicios de Negocio (Async / Await)<br/>• Tarifas: Normal (15€/20€) | Tobogán (18€/25€)<br/>• Cálculo caja diaria, balance mensual y unidades en agua<br/>• Asignación automática de pedaleta libre"]:::back
+        Concurrency["Gestor de Concurrencia (Transacciones + Lock)<br/>• Evita doble reserva simultánea en recurso compartido<br/>• 1ª petición: 201 Created | Colisión: 409 Conflict"]:::conc
 
         Controllers -->|"Llamadas asíncronas"| Services
         Services -->|"Valida franja horaria"| Concurrency
     end
 
     subgraph Persistencia ["Capa de Persistencia (Recurso Compartido)"]
-        DB[("PostgreSQL (pedaletas_db)<br/>• Pedaletas (7 Normales, 2 Tobogán)<br/>• Reservas (Online / Presencial)<br/>• GastosZodiac (3m: Puerto ↔ La Concha)<br/>• Usuarios (Roles JWT)")]:::db
+        DB[("PostgreSQL (pedaletas_db)<br/>• Pedaletas (7 Normales, 2 Tobogán)<br/>• Reservas (Online / Presencial + Estado en agua)<br/>• GastosZodiac (3m: Puerto ↔ La Concha)<br/>• Usuarios (Roles JWT)")]:::db
     end
 
     Cliente -->|"HTTPS"| WebPublica
@@ -97,7 +102,7 @@ flowchart TB
     Prop -->|"HTTPS + Login JWT"| Dashboard
 
     WebPublica -->|"REST / JSON<br/>(GET disp., POST reserva)"| Controllers
-    Dashboard -->|"REST / JSON + Bearer Token<br/>(GET KPIs, POST mano/zodiac, PATCH)"| Controllers
+    Dashboard -->|"REST / JSON + Bearer Token<br/>(GET en agua/hoy/mes, POST mano/zodiac)"| Controllers
 
     Concurrency -->|"EF Core (Npgsql)<br/>SQL Asíncrono"| DB
 ```
