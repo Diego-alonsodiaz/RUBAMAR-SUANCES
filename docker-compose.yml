@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rubamar_suances_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: sncs@2026
+      POSTGRES_DB: rubamar_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
