@@ -3,9 +3,9 @@
     public class GastoZodiac
     {
         public int Id { get; set; }
-        public DateTime Fecha { get; set; } = DateTime.UtcNow;
+        public DateTime Fecha { get; set; }
         public decimal Litros { get; set; }
         public decimal ImporteEuros { get; set; }
-        public string Concepto { get; set; } = "Repostaje trayecto Puerto - Playa de La Concha";
+        public string Concepto { get; set; } = string.Empty;
     }
 }

@@ -4,7 +4,7 @@
     {
         public int Id { get; set; }
         public int PedaletaId { get; set; }
-        public Pedaleta? Pedaleta { get; set; }
+        public string? NombrePedaleta { get; set; } // Se rellena al hacer JOIN en los GET
         public string NombreCliente { get; set; } = string.Empty;
         public string TelefonoCliente { get; set; } = string.Empty;
         public DateTime FechaHoraInicio { get; set; }
