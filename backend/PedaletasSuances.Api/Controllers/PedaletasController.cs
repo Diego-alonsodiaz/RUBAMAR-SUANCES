@@ -37,6 +37,7 @@ namespace PedaletasSuances.Api.Controllers
                     Activa = reader.GetBoolean(4)
                 });
             }
+
             return Ok(lista);
         }
 
@@ -62,6 +63,7 @@ namespace PedaletasSuances.Api.Controllers
                     Activa = reader.GetBoolean(4)
                 });
             }
+
             return NotFound($"No existe la pedaleta con ID {id}");
         }
 
@@ -125,7 +127,7 @@ namespace PedaletasSuances.Api.Controllers
             {
                 int filas = await cmd.ExecuteNonQueryAsync();
                 if (filas == 0) return NotFound($"No existe la pedaleta con ID {id}");
-                return NoContent(); // 204 No Content
+                return NoContent();
             }
             catch (PostgresException ex) when (ex.SqlState == "23503")
             {
