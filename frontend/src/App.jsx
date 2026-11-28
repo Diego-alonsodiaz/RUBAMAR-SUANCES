@@ -3,6 +3,23 @@ import './App.css'
 
 const API_URL = 'https://localhost:7192/api'
 
+// Tramos de salida cada 30 min dentro del horario comercial (11:30 - 19:30)
+const TRAMOS_HORARIOS = [
+    '11:30', '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
+    '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00'
+]
+
+const NOMBRES_MESES = {
+    '01': 'Enero', '02': 'Febrero', '03': 'Marzo', '04': 'Abril',
+    '05': 'Mayo', '06': 'Junio', '07': 'Julio', '08': 'Agosto',
+    '09': 'Septiembre', '10': 'Octubre', '11': 'Noviembre', '12': 'Diciembre'
+}
+
+const formatearMes = (yyyyMm) => {
+    const [anio, mes] = yyyyMm.split('-')
+    return `${NOMBRES_MESES[mes] || mes} ${anio}`
+}
+
 function App() {
     const [vista, setVista] = useState('inicio')
     const [filtroTipo, setFiltroTipo] = useState('todas')
@@ -17,7 +34,8 @@ function App() {
     const [unidadFijada, setUnidadFijada] = useState(false)
     const [clienteNombre, setClienteNombre] = useState('')
     const [clienteTelefono, setClienteTelefono] = useState('')
-    const [fechaHora, setFechaHora] = useState('')
+    const [fechaReserva, setFechaReserva] = useState(() => new Date().toISOString().slice(0, 10))
+    const [horaInicio, setHoraInicio] = useState('11:30')
     const [duracionMinutos, setDuracionMinutos] = useState(30)
     const [enviando, setEnviando] = useState(false)
     const [resultadoReserva, setResultadoReserva] = useState(null)
@@ -27,15 +45,15 @@ function App() {
         const guardado = localStorage.getItem('rubamar_staff')
         return guardado ? JSON.parse(guardado) : null
     })
-    const [modoRegistro, setModoRegistro] = useState(false)
     const [authUser, setAuthUser] = useState('')
     const [authPass, setAuthPass] = useState('')
     const [authError, setAuthError] = useState(null)
 
     // Datos del panel de gestión
-    const [tabPanel, setTabPanel] = useState('reservas') // 'reservas' | 'zodiac'
+    const [tabPanel, setTabPanel] = useState('reservas') // 'reservas' | 'flota' | 'zodiac'
     const [reservas, setReservas] = useState([])
     const [filtroEstadoReserva, setFiltroEstadoReserva] = useState('Todas')
+    const [filtroMes, setFiltroMes] = useState('Todos') // 'Todos' | 'YYYY-MM'
     const [gastosZodiac, setGastosZodiac] = useState([])
 
     // Formulario nuevo gasto Zodiac
@@ -63,7 +81,6 @@ function App() {
             })
     }, [])
 
-    // Cargar datos del panel en paralelo cuando el staff entra en 'panel'
     const cargarDatosPanel = async () => {
         try {
             const [resReservas, resGastos] = await Promise.all([
@@ -82,6 +99,17 @@ function App() {
             cargarDatosPanel()
         }
     }, [vista, usuarioStaff])
+
+    const horasDisponibles = Number(duracionMinutos) === 60
+        ? TRAMOS_HORARIOS.filter((h) => h !== '19:00')
+        : TRAMOS_HORARIOS
+
+    const manejarCambioDuracion = (nuevaDuracion) => {
+        setDuracionMinutos(nuevaDuracion)
+        if (Number(nuevaDuracion) === 60 && horaInicio === '19:00') {
+            setHoraInicio('18:30')
+        }
+    }
 
     // Tarifas reales: Normales (15€ / 20€) | Tobogán (18€ / 25€)
     const calcularPrecio = (pedaleta, minutos) => {
@@ -105,9 +133,10 @@ function App() {
             setUnidadFijada(true)
         } else {
             setUnidadFijada(false)
-            if (!pedaletaId) {
+            const actualSigueActiva = pedaletas.some((p) => String(p.id) === String(pedaletaId) && p.activa)
+            if (!actualSigueActiva) {
                 const primera = pedaletas.find((p) => p.activa)
-                if (primera) setPedaletaId(primera.id)
+                setPedaletaId(primera ? primera.id : '')
             }
         }
         setVista('reservar')
@@ -124,7 +153,7 @@ function App() {
             pedaletaId: Number(pedaletaId),
             nombreCliente: clienteNombre.trim(),
             telefonoCliente: clienteTelefono.trim(),
-            fechaHoraInicio: fechaHora.length === 16 ? `${fechaHora}:00` : fechaHora,
+            fechaHoraInicio: `${fechaReserva}T${horaInicio}:00`,
             duracionMinutos: Number(duracionMinutos),
             precioTotal: totalReserva,
             canal: usuarioStaff ? 'Playa' : 'Online',
@@ -151,7 +180,6 @@ function App() {
             const reservaCreada = await respuesta.json()
             setResultadoReserva({
                 tipo: 'exito',
-                id: reservaCreada.id,
                 pedaleta: pedaletaActual?.nombre || `Unidad #${reservaCreada.pedaletaId}`,
                 cliente: reservaCreada.nombreCliente,
                 inicio: reservaCreada.fechaHoraInicio,
@@ -161,7 +189,6 @@ function App() {
 
             setClienteNombre('')
             setClienteTelefono('')
-            setFechaHora('')
         } catch (err) {
             console.error(err)
             setResultadoReserva({
@@ -173,25 +200,21 @@ function App() {
         }
     }
 
-    // ==================== ACCIONES DE GESTIÓN (STAFF) ====================
-    const manejarAuth = async (e) => {
+    // ==================== LOGIN PRIVADO STAFF ====================
+    const iniciarSesionStaff = async (e) => {
         e.preventDefault()
         setAuthError(null)
-        const endpoint = modoRegistro ? `${API_URL}/usuarios/registro` : `${API_URL}/usuarios/login`
-        const body = modoRegistro
-            ? { username: authUser.trim(), password: authPass, rol: 'Co-propietario' }
-            : { username: authUser.trim(), password: authPass }
 
         try {
-            const res = await fetch(endpoint, {
+            const res = await fetch(`${API_URL}/usuarios/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
+                body: JSON.stringify({ username: authUser.trim(), password: authPass })
             })
 
             if (!res.ok) {
                 const txt = await res.text()
-                setAuthError(txt || 'Credenciales incorrectas.')
+                setAuthError(txt || 'Usuario o contraseña incorrectos.')
                 return
             }
 
@@ -234,6 +257,18 @@ function App() {
         }
     }
 
+    const alternarEstadoPedaleta = async (pedaleta) => {
+        const actualizada = { ...pedaleta, activa: !pedaleta.activa }
+        const res = await fetch(`${API_URL}/pedaletas/${pedaleta.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(actualizada)
+        })
+        if (res.ok) {
+            setPedaletas((prev) => prev.map((p) => (p.id === pedaleta.id ? actualizada : p)))
+        }
+    }
+
     const crearGastoZodiac = async (e) => {
         e.preventDefault()
         const payload = {
@@ -265,15 +300,32 @@ function App() {
         }
     }
 
-    // Cálculos económicos del panel
-    const ingresosTotales = reservas
+    // ==================== CÁLCULOS Y FILTRADO MENSUAL ====================
+    const mesesDisponibles = Array.from(
+        new Set([
+            ...reservas.map((r) => r.fechaHoraInicio.slice(0, 7)),
+            ...gastosZodiac.map((g) => g.fecha.slice(0, 7))
+        ])
+    ).sort().reverse()
+
+    const reservasDelMes = filtroMes === 'Todos'
+        ? reservas
+        : reservas.filter((r) => r.fechaHoraInicio.startsWith(filtroMes))
+
+    const gastosDelMes = filtroMes === 'Todos'
+        ? gastosZodiac
+        : gastosZodiac.filter((g) => g.fecha.startsWith(filtroMes))
+
+    const ingresosTotales = reservasDelMes
         .filter((r) => r.estado !== 'Cancelada')
         .reduce((acc, r) => acc + Number(r.precioTotal), 0)
 
-    const totalGastosZodiac = gastosZodiac.reduce((acc, g) => acc + Number(g.importeEuros), 0)
+    const totalGastosZodiac = gastosDelMes.reduce((acc, g) => acc + Number(g.importeEuros), 0)
     const beneficioNeto = ingresosTotales - totalGastosZodiac
+    const unidadesOperativas = pedaletas.filter((p) => p.activa).length
+    const ventasValidasMes = reservasDelMes.filter((r) => r.estado !== 'Cancelada').length
 
-    const reservasFiltradas = reservas.filter((r) =>
+    const reservasFiltradas = reservasDelMes.filter((r) =>
         filtroEstadoReserva === 'Todas' ? true : r.estado === filtroEstadoReserva
     )
 
@@ -286,6 +338,7 @@ function App() {
 
     const pedaletaActual = pedaletas.find((p) => String(p.id) === String(pedaletaId))
     const totalReserva = calcularPrecio(pedaletaActual, duracionMinutos)
+    const hoyISO = new Date().toISOString().slice(0, 10)
 
     return (
         <div>
@@ -332,7 +385,13 @@ function App() {
                             </button>
                         </div>
                     ) : (
-                        <button className="btn-staff" onClick={() => setVista('login')}>
+                        <button
+                            className="btn-staff"
+                            onClick={() => {
+                                setAuthError(null)
+                                setVista('login')
+                            }}
+                        >
                             🔒 Acceso Staff
                         </button>
                     )}
@@ -345,7 +404,7 @@ function App() {
                     <header className="hero">
                         <div className="hero-contenido">
                             <div className="hero-texto">
-                                <span className="hero-pill">📍 Playa de La Concha · Suances, Cantabria</span>
+                                <span className="hero-pill">📍 Playa de La Concha · Suances · 11:30 a 19:30</span>
                                 <h1>
                                     Descubre la bahía de Suances con <span>Rubamar</span>
                                 </h1>
@@ -365,6 +424,7 @@ function App() {
                         </div>
                     </header>
 
+                    {/* Menú interactivo con fotos reales */}
                     <section className="seccion">
                         <div className="seccion-cabecera">
                             <span className="seccion-tag">Explora nuestra oferta</span>
@@ -393,7 +453,7 @@ function App() {
                             <div className="menu-card-foto" onClick={() => irAFlota('tobogan')}>
                                 <div
                                     className="menu-card-bg"
-                                    style={{ backgroundImage: "url('/images/flota-orilla.jpg')" }}
+                                    style={{ backgroundImage: "url('/images/accion_Tobogan.jpg'), url('/images/flota-orilla.jpg')" }}
                                 />
                                 <div className="menu-card-overlay" />
                                 <div className="menu-card-contenido">
@@ -414,7 +474,7 @@ function App() {
                                 />
                                 <div className="menu-card-overlay" />
                                 <div className="menu-card-contenido">
-                                    <span className="precio-tag">Confirmación al instante</span>
+                                    <span className="precio-tag">Abierto de 11:30 a 19:30</span>
                                     <h3>📅 Reserva Online</h3>
                                     <p>
                                         Elige embarcación, fecha y duración en menos de un minuto y asegura tu salida
@@ -422,6 +482,57 @@ function App() {
                                     </p>
                                     <span className="menu-card-cta">Ir al formulario de reserva →</span>
                                 </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Galería visual con tus fotos reales e Instagram */}
+                    <section className="seccion" style={{ paddingTop: '0.5rem' }}>
+                        <div className="seccion-cabecera">
+                            <span className="seccion-tag">Playa de La Concha</span>
+                            <h2>Así se vive Rubamar en Suances</h2>
+                            <p>Navega frente a la Isla de los Conejos con total seguridad y asistencia en el agua.</p>
+                            <a
+                                href="https://www.instagram.com/rubamarsuances"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-instagram"
+                            >
+                                📸 Síguenos en Instagram (@rubamarsuances)
+                            </a>
+                        </div>
+
+                        <div className="galeria-grid">
+                            <div className="galeria-item">
+                                <img
+                                    src="/images/accion_Tobogan.jpg"
+                                    alt="Baño y tobogán en la bahía de Suances"
+                                />
+                                <div className="galeria-pie">💦 Saltos y baño en aguas tranquilas</div>
+                            </div>
+
+                            <div className="galeria-item">
+                                <img
+                                    src="/images/vistas_playa.jpg"
+                                    alt="Vistas de Playa de La Concha desde el mar"
+                                />
+                                <div className="galeria-pie">🏖️ Panorámica de La Concha desde el mar</div>
+                            </div>
+
+                            <div className="galeria-item">
+                                <img
+                                    src="/images/flota_zodiac.jpg"
+                                    alt="Flota completa y embarcación de apoyo Zodiac"
+                                />
+                                <div className="galeria-pie">🛟 Flota supervisada con apoyo Zodiac</div>
+                            </div>
+
+                            <div className="galeria-item">
+                                <img
+                                    src="/images/flota_acantilado.jpg"
+                                    alt="Pedaletas junto a los acantilados de Suances"
+                                />
+                                <div className="galeria-pie">⛰️ Ruta junto a los acantilados de Suances</div>
                             </div>
                         </div>
                     </section>
@@ -465,14 +576,16 @@ function App() {
                         <div className="grid-flota">
                             {pedaletasFiltradas.map((p) => {
                                 const esTobogan = p.tipo?.toLowerCase().includes('tobog')
-                                const imagen = esTobogan ? '/images/flota-orilla.jpg' : '/images/flota-bahia.jpg'
                                 const precio30 = calcularPrecio(p, 30)
                                 const precio60 = calcularPrecio(p, 60)
 
                                 return (
                                     <article key={p.id} className={`card-pedaleta ${!p.activa ? 'inactiva' : ''}`}>
                                         <div className="card-img-wrapper">
-                                            <img src={imagen} alt={p.nombre} />
+                                            <img
+                                                src={esTobogan ? '/images/accion_Tobogan.jpg' : '/images/flota-bahia.jpg'}
+                                                alt={p.nombre}
+                                            />
                                             <span className={`estado-pill ${p.activa ? 'ok' : 'off'}`}>
                                                 {p.activa ? '● Disponible' : '● En mantenimiento'}
                                             </span>
@@ -519,7 +632,7 @@ function App() {
                                 Tu salida en Suances
                             </h3>
                             <p style={{ margin: 0, color: '#e2e8f0', fontSize: '0.92rem' }}>
-                                Preséntate 10 minutos antes en nuestro puesto de Playa de La Concha.
+                                Horario de servicio: <strong>11:30 a 19:30</strong>. Preséntate 10 minutos antes en nuestro puesto de Playa de La Concha.
                             </p>
 
                             <div className="resumen-ticket">
@@ -528,8 +641,8 @@ function App() {
                                     <strong>{pedaletaActual ? pedaletaActual.nombre : 'Selecciona unidad'}</strong>
                                 </div>
                                 <div className="resumen-fila">
-                                    <span>Modalidad:</span>
-                                    <strong>{pedaletaActual?.tipo || '-'}</strong>
+                                    <span>Fecha y salida:</span>
+                                    <strong>{fechaReserva} · {horaInicio} h</strong>
                                 </div>
                                 <div className="resumen-fila">
                                     <span>Duración:</span>
@@ -547,12 +660,12 @@ function App() {
                             <p>
                                 {usuarioStaff
                                     ? 'Sesión de staff activa: la reserva se guardará directamente como Confirmada (Canal Playa).'
-                                    : 'Introduce tus datos y bloquea tu embarcación en nuestro sistema.'}
+                                    : 'Selecciona día y tramo horario (11:30 – 19:30) para bloquear tu pedaleta.'}
                             </p>
 
                             {resultadoReserva?.tipo === 'exito' && (
                                 <div className="alerta-exito">
-                                    <strong>✅ ¡Reserva #{resultadoReserva.id} confirmada y guardada!</strong>
+                                    <strong>✅ ¡Reserva confirmada y guardada!</strong>
                                     <div style={{ marginTop: '0.35rem' }}>
                                         Embarcación: <strong>{resultadoReserva.pedaleta}</strong> · Titular: <strong>{resultadoReserva.cliente}</strong><br />
                                         Horario: <strong>{resultadoReserva.inicio.replace('T', ' ').slice(0, 16)}</strong> a <strong>{resultadoReserva.fin.slice(11, 16)}</strong> · Importe: <strong>{resultadoReserva.total} €</strong>
@@ -643,23 +756,39 @@ function App() {
                                 </div>
 
                                 <div className="campo">
-                                    <label>Fecha y hora de inicio</label>
+                                    <label>Duración del alquiler</label>
+                                    <select
+                                        value={duracionMinutos}
+                                        onChange={(e) => manejarCambioDuracion(Number(e.target.value))}
+                                    >
+                                        <option value={30}>30 minutos ({calcularPrecio(pedaletaActual, 30)} €)</option>
+                                        <option value={60}>1 hora ({calcularPrecio(pedaletaActual, 60)} €)</option>
+                                    </select>
+                                </div>
+
+                                <div className="campo">
+                                    <label>Fecha de salida</label>
                                     <input
-                                        type="datetime-local"
-                                        value={fechaHora}
-                                        onChange={(e) => setFechaHora(e.target.value)}
+                                        type="date"
+                                        min={hoyISO}
+                                        value={fechaReserva}
+                                        onChange={(e) => setFechaReserva(e.target.value)}
                                         required
                                     />
                                 </div>
 
-                                <div className="campo">
-                                    <label>Duración del alquiler</label>
+                                <div className="campo completo">
+                                    <label>Hora de inicio (Horario: 11:30 a 19:30)</label>
                                     <select
-                                        value={duracionMinutos}
-                                        onChange={(e) => setDuracionMinutos(Number(e.target.value))}
+                                        value={horaInicio}
+                                        onChange={(e) => setHoraInicio(e.target.value)}
+                                        required
                                     >
-                                        <option value={30}>30 minutos ({calcularPrecio(pedaletaActual, 30)} €)</option>
-                                        <option value={60}>1 hora ({calcularPrecio(pedaletaActual, 60)} €)</option>
+                                        {horasDisponibles.map((hora) => (
+                                            <option key={hora} value={hora}>
+                                                {hora} h
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 
@@ -667,7 +796,7 @@ function App() {
                                     <button
                                         type="submit"
                                         className="btn-primario"
-                                        disabled={enviando}
+                                        disabled={enviando || !pedaletaId}
                                         style={{ width: '100%', marginTop: '0.5rem' }}
                                     >
                                         {enviando ? 'Guardando en el sistema...' : `Confirmar Reserva (${totalReserva} €) →`}
@@ -679,25 +808,23 @@ function App() {
                 </section>
             )}
 
-            {/* ==================== VISTA 4: LOGIN / REGISTRO STAFF ==================== */}
+            {/* ==================== VISTA 4: LOGIN EXCLUSIVO CO-PROPIETARIOS ==================== */}
             {vista === 'login' && (
                 <section className="seccion vista-animada">
                     <div className="login-card">
-                        <h2>{modoRegistro ? 'Alta de Co-propietario' : 'Acceso Co-propietarios'}</h2>
+                        <h2>🔒 Acceso Co-propietarios</h2>
                         <p>
-                            {modoRegistro
-                                ? 'Crea una cuenta autorizada para gestionar la flota, reservas y gastos de la Zodiac.'
-                                : 'Introduce tus credenciales de Rubamar para acceder al panel de gestión.'}
+                            Área restringida para el equipo de Rubamar. Introduce tus credenciales para gestionar reservas, flota y gastos.
                         </p>
 
                         {authError && <div className="alerta-conflicto">⚠️ {authError}</div>}
 
-                        <form onSubmit={manejarAuth} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <form onSubmit={iniciarSesionStaff} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                             <div className="campo">
                                 <label>Usuario</label>
                                 <input
                                     type="text"
-                                    placeholder="Ej. diego"
+                                    placeholder="Tu usuario"
                                     value={authUser}
                                     onChange={(e) => setAuthUser(e.target.value)}
                                     required
@@ -716,20 +843,9 @@ function App() {
                             </div>
 
                             <button type="submit" className="btn-primario" style={{ width: '100%', marginTop: '0.4rem' }}>
-                                {modoRegistro ? 'Crear cuenta y entrar →' : 'Entrar al Panel →'}
+                                Entrar al Panel →
                             </button>
                         </form>
-
-                        <button
-                            type="button"
-                            className="link-alternar"
-                            onClick={() => {
-                                setModoRegistro(!modoRegistro)
-                                setAuthError(null)
-                            }}
-                        >
-                            {modoRegistro ? '¿Ya tienes cuenta? Inicia sesión aquí' : '¿Primera vez? Crear usuario de gestión'}
-                        </button>
                     </div>
                 </section>
             )}
@@ -743,30 +859,48 @@ function App() {
                             <h2>Panel de Control Rubamar</h2>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'white', padding: '0.45rem 0.85rem', borderRadius: '12px', border: '1px solid #cbd5e1' }}>
+                                <label style={{ fontSize: '0.85rem', fontWeight: '700', color: '#06283d' }}>
+                                    📅 Periodo:
+                                </label>
+                                <select
+                                    value={filtroMes}
+                                    onChange={(e) => setFiltroMes(e.target.value)}
+                                    style={{ border: 'none', fontFamily: 'inherit', fontWeight: '700', color: '#0284c7', background: 'transparent', cursor: 'pointer', outline: 'none' }}
+                                >
+                                    <option value="Todos">Todos los meses</option>
+                                    {mesesDisponibles.map((m) => (
+                                        <option key={m} value={m}>
+                                            {formatearMes(m)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
                             <button className="btn-primario" onClick={() => irAReservar()}>
                                 + Nuevo Alquiler en Playa
                             </button>
                         </div>
                     </div>
 
-                    {/* Tarjetas KPI económicas en tiempo real */}
+                    {/* Tarjetas KPI económicas y operativas filtradas por el mes seleccionado */}
                     <div className="kpi-grid">
                         <div className="kpi-card positivo">
-                            <span>Ingresos por Alquileres</span>
+                            <span>Ingresos ({filtroMes === 'Todos' ? 'Total' : formatearMes(filtroMes)})</span>
                             <strong>{ingresosTotales.toFixed(2)} €</strong>
                         </div>
                         <div className="kpi-card gasto">
-                            <span>Gastos Zodiac (Gasolina)</span>
+                            <span>Gastos Zodiac ({filtroMes === 'Todos' ? 'Total' : formatearMes(filtroMes)})</span>
                             <strong>-{totalGastosZodiac.toFixed(2)} €</strong>
                         </div>
                         <div className="kpi-card">
-                            <span>Beneficio Neto</span>
+                            <span>Beneficio Neto ({filtroMes === 'Todos' ? 'Total' : formatearMes(filtroMes)})</span>
                             <strong>{beneficioNeto.toFixed(2)} €</strong>
                         </div>
                         <div className="kpi-card">
-                            <span>Reservas Registradas</span>
-                            <strong>{reservas.length}</strong>
+                            <span>Salidas en el Periodo</span>
+                            <strong>{ventasValidasMes} <small style={{ fontSize: '0.9rem', color: '#64748b' }}>({unidadesOperativas}/{pedaletas.length} activas)</small></strong>
                         </div>
                     </div>
 
@@ -776,13 +910,19 @@ function App() {
                             className={`filtro-pill ${tabPanel === 'reservas' ? 'activo' : ''}`}
                             onClick={() => setTabPanel('reservas')}
                         >
-                            📋 Reservas y Salidas ({reservas.length})
+                            📋 Reservas y Salidas ({reservasDelMes.length})
+                        </button>
+                        <button
+                            className={`filtro-pill ${tabPanel === 'flota' ? 'activo' : ''}`}
+                            onClick={() => setTabPanel('flota')}
+                        >
+                            🚤 Flota y Mantenimiento ({unidadesOperativas}/{pedaletas.length})
                         </button>
                         <button
                             className={`filtro-pill ${tabPanel === 'zodiac' ? 'activo' : ''}`}
                             onClick={() => setTabPanel('zodiac')}
                         >
-                            ⛽ Gastos Zodiac ({gastosZodiac.length})
+                            ⛽ Gastos Zodiac ({gastosDelMes.length})
                         </button>
                     </div>
 
@@ -825,7 +965,7 @@ function App() {
                                         {reservasFiltradas.length === 0 ? (
                                             <tr>
                                                 <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                                                    No hay reservas en esta categoría.
+                                                    No hay reservas registradas en este periodo o estado.
                                                 </td>
                                             </tr>
                                         ) : (
@@ -892,10 +1032,56 @@ function App() {
                         </div>
                     )}
 
-                    {/* SUB-PESTAÑA B: GASTOS DE LA ZODIAC */}
+                    {/* SUB-PESTAÑA B: GESTIÓN DE FLOTA Y MANTENIMIENTO */}
+                    {tabPanel === 'flota' && (
+                        <div className="tabla-wrapper">
+                            <table className="tabla-staff">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Embarcación</th>
+                                        <th>Tipo</th>
+                                        <th>Capacidad</th>
+                                        <th>Tarifas</th>
+                                        <th>Estado en Playa</th>
+                                        <th>Control</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {pedaletas.map((p) => (
+                                        <tr key={p.id}>
+                                            <td><strong>#{p.id}</strong></td>
+                                            <td><strong>{p.nombre}</strong></td>
+                                            <td>{p.tipo}</td>
+                                            <td>{p.capacidad} personas</td>
+                                            <td>30m: {calcularPrecio(p, 30)} € · 1h: {calcularPrecio(p, 60)} €</td>
+                                            <td>
+                                                <span className={`estado-tag ${p.activa ? 'Completada' : 'Cancelada'}`}>
+                                                    {p.activa ? '● Operativa' : '● En mantenimiento'}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <button
+                                                    className={`btn-mini ${p.activa ? 'warn' : 'ok'}`}
+                                                    onClick={() => alternarEstadoPedaleta(p)}
+                                                >
+                                                    {p.activa ? '🔧 Pasar a mantenimiento' : '✅ Volver a activar'}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {/* SUB-PESTAÑA C: GASTOS DE LA ZODIAC */}
                     {tabPanel === 'zodiac' && (
                         <div className="zodiac-layout">
                             <div className="zodiac-form-card">
+                                <div className="zodiac-banner-foto">
+                                    ⛽ Control de Combustible · Zodiac
+                                </div>
                                 <h3 style={{ margin: '0 0 0.4rem 0', color: '#06283d' }}>Registrar Gasto Zodiac</h3>
                                 <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.88rem', color: '#475569' }}>
                                     Anota repostajes o mantenimiento de la embarcación de apoyo.
@@ -963,14 +1149,14 @@ function App() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {gastosZodiac.length === 0 ? (
+                                        {gastosDelMes.length === 0 ? (
                                             <tr>
                                                 <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                                                    Aún no hay gastos registrados de la Zodiac.
+                                                    No hay gastos registrados de la Zodiac en este periodo.
                                                 </td>
                                             </tr>
                                         ) : (
-                                            gastosZodiac.map((g) => (
+                                            gastosDelMes.map((g) => (
                                                 <tr key={g.id}>
                                                     <td>{g.fecha.replace('T', ' ').slice(0, 16)}</td>
                                                     <td><strong>{g.concepto}</strong></td>
@@ -993,7 +1179,15 @@ function App() {
             )}
 
             <footer className="footer">
-                <strong>RUBAMAR ACTIVIDADES ACUÁTICAS</strong> · Playa de La Concha, Suances (Cantabria)
+                <strong>RUBAMAR ACTIVIDADES ACUÁTICAS</strong> · Playa de La Concha, Suances (Cantabria) ·
+                <a
+                    href="https://www.instagram.com/rubamarsuances"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-link"
+                >
+                    Instagram @rubamarsuances
+                </a>
             </footer>
         </div>
     )

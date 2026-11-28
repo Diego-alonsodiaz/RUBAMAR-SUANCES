@@ -7,6 +7,7 @@
     --texto-suave: #475569;
 }
 
+/* Navbar dinámica */
 .navbar {
     position: sticky;
     top: 0;
@@ -105,6 +106,7 @@
         color: white;
     }
 
+/* Hero principal con foto de la bahía */
 .hero {
     position: relative;
     min-height: 78vh;
@@ -163,6 +165,7 @@
     gap: 1rem;
 }
 
+/* Botones principales */
 .btn-primario {
     background: linear-gradient(135deg, #0284c7, #06b6d4);
     color: white;
@@ -177,9 +180,14 @@
     transition: transform 0.2s, box-shadow 0.2s;
 }
 
-    .btn-primario:hover {
+    .btn-primario:hover:not(:disabled) {
         transform: translateY(-2px);
         box-shadow: 0 14px 30px -5px rgba(2, 132, 199, 0.7);
+    }
+
+    .btn-primario:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
     }
 
 .btn-secundario {
@@ -200,6 +208,7 @@
         background: rgba(255, 255, 255, 0.25);
     }
 
+/* Secciones generales */
 .seccion {
     max-width: 1220px;
     margin: 0 auto;
@@ -233,6 +242,7 @@
     font-size: 1.02rem;
 }
 
+/* Menú visual interactivo con fotos por detrás */
 .menu-visual-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
@@ -317,6 +327,43 @@
     gap: 0.4rem;
 }
 
+/* Galería de ambiente en portada */
+.galeria-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+}
+
+.galeria-item {
+    position: relative;
+    height: 240px;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(6, 40, 61, 0.12);
+}
+
+    .galeria-item img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.45s ease;
+    }
+
+    .galeria-item:hover img {
+        transform: scale(1.06);
+    }
+
+.galeria-pie {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 1.5rem 1.1rem 0.9rem 1.1rem;
+    background: linear-gradient(to top, rgba(6, 40, 61, 0.9), transparent);
+    color: white;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+/* Filtros dinámicos de flota */
 .filtros-bar {
     display: flex;
     justify-content: center;
@@ -349,6 +396,7 @@
         box-shadow: 0 6px 16px rgba(6, 40, 61, 0.2);
     }
 
+/* Tarjetas de pedaletas */
 .grid-flota {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
@@ -485,6 +533,7 @@
         cursor: not-allowed;
     }
 
+/* Vista dinámica de Reserva */
 .reserva-contenedor {
     background: white;
     border-radius: 24px;
@@ -594,6 +643,7 @@
             box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
         }
 
+/* Alertas de respuesta */
 .alerta-error {
     background: #fee2e2;
     color: #991b1b;
@@ -602,14 +652,6 @@
     font-weight: 600;
 }
 
-.footer {
-    background: var(--azul-profundo);
-    color: #94a3b8;
-    text-align: center;
-    padding: 2rem;
-    font-size: 0.9rem;
-    margin-top: 2rem;
-}
 .alerta-exito {
     background: #dcfce7;
     border: 1px solid #86efac;
@@ -631,6 +673,7 @@
     font-weight: 600;
     font-size: 0.95rem;
 }
+
 /* ==================== PANEL PRIVADO STAFF Y LOGIN ==================== */
 .login-card {
     max-width: 440px;
@@ -653,21 +696,6 @@
         color: var(--texto-suave);
         font-size: 0.92rem;
     }
-
-.link-alternar {
-    background: none;
-    border: none;
-    color: var(--azul-oceano);
-    font-family: inherit;
-    font-weight: 700;
-    font-size: 0.88rem;
-    cursor: pointer;
-    text-decoration: underline;
-    margin-top: 1rem;
-    display: block;
-    width: 100%;
-    text-align: center;
-}
 
 .panel-header {
     display: flex;
@@ -831,13 +859,62 @@
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
 }
 
-@media (max-width: 900px) {
-    .zodiac-layout {
-        grid-template-columns: 1fr;
-    }
+.zodiac-banner-foto {
+    height: 140px;
+    border-radius: 12px;
+    background-image: linear-gradient(to top, rgba(6, 40, 61, 0.82), rgba(6, 40, 61, 0.15)), url('/images/flota_zodiac.jpg'), url('/images/hero-mar.jpg');
+    background-size: cover;
+    background-position: center;
+    margin-bottom: 1.1rem;
+    padding: 1rem;
+    display: flex;
+    align-items: flex-end;
+    color: white;
+    font-weight: 800;
+    font-size: 0.95rem;
 }
 
-@media (max-width: 860px) {
+.footer {
+    background: var(--azul-profundo);
+    color: #94a3b8;
+    text-align: center;
+    padding: 2rem;
+    font-size: 0.9rem;
+    margin-top: 2rem;
+}
+
+.btn-instagram {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    padding: 0.6rem 1.25rem;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6);
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.9rem;
+    box-shadow: 0 6px 18px rgba(236, 72, 153, 0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+    .btn-instagram:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(236, 72, 153, 0.45);
+    }
+
+.footer-link {
+    color: #38bdf8;
+    text-decoration: none;
+    font-weight: 700;
+    margin-left: 0.4rem;
+}
+
+    .footer-link:hover {
+        text-decoration: underline;
+    }
+@media (max-width: 900px) {
     .reserva-contenedor {
         grid-template-columns: 1fr;
     }
@@ -848,5 +925,9 @@
 
     .navbar-contenido {
         flex-wrap: wrap;
+    }
+
+    .zodiac-layout {
+        grid-template-columns: 1fr;
     }
 }

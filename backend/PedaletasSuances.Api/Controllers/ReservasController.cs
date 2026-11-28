@@ -81,6 +81,13 @@ namespace PedaletasSuances.Api.Controllers
             if (fin <= inicio)
                 return BadRequest("La hora de fin debe ser posterior a la hora de inicio.");
 
+            // Validar horario comercial de Rubamar (11:30 a 19:30)
+            var apertura = new TimeSpan(11, 30, 0);
+            var cierre = new TimeSpan(19, 30, 0);
+
+            if (inicio.Date != fin.Date || inicio.TimeOfDay < apertura || fin.TimeOfDay > cierre)
+                return BadRequest("El horario de alquiler en Playa de La Concha es de 11:30 a 19:30.");
+
             await using var conexion = new NpgsqlConnection(_connectionString);
             await conexion.OpenAsync();
 
