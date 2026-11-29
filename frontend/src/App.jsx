@@ -81,22 +81,26 @@ function App() {
             })
     }, [])
 
-    const cargarDatosPanel = async () => {
-        try {
-            const [resReservas, resGastos] = await Promise.all([
-                fetch(`${API_URL}/reservas`),
-                fetch(`${API_URL}/gastoszodiac`)
-            ])
-            if (resReservas.ok) setReservas(await resReservas.json())
-            if (resGastos.ok) setGastosZodiac(await resGastos.json())
-        } catch (err) {
-            console.error('Error cargando datos del panel:', err)
-        }
-    }
-
     useEffect(() => {
-        if (vista === 'panel' && usuarioStaff) {
-            cargarDatosPanel()
+        if (vista !== 'panel' || !usuarioStaff) return
+
+        let cancelado = false
+
+        Promise.all([
+            fetch(`${API_URL}/reservas`),
+            fetch(`${API_URL}/gastoszodiac`)
+        ])
+            .then(async ([resReservas, resGastos]) => {
+                if (cancelado) return
+                if (resReservas.ok) setReservas(await resReservas.json())
+                if (resGastos.ok) setGastosZodiac(await resGastos.json())
+            })
+            .catch((err) => {
+                console.error('Error cargando datos del panel:', err)
+            })
+
+        return () => {
+            cancelado = true
         }
     }, [vista, usuarioStaff])
 
