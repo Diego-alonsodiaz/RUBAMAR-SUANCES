@@ -40,7 +40,7 @@ function App() {
     const [enviando, setEnviando] = useState(false)
     const [resultadoReserva, setResultadoReserva] = useState(null)
 
-    // ==================== ESTADOS PRIVADOS STAFF ====================
+    // ESTADOS PRIVADOS STAFF 
     const [usuarioStaff, setUsuarioStaff] = useState(() => {
         const guardado = localStorage.getItem('rubamar_staff')
         return guardado ? JSON.parse(guardado) : null
@@ -56,12 +56,17 @@ function App() {
     const [filtroMes, setFiltroMes] = useState('Todos') // 'Todos' | 'YYYY-MM'
     const [gastosZodiac, setGastosZodiac] = useState([])
 
-    // Formulario nuevo gasto Zodiac
+    // Formulario nuevo gasto Zodiac (Litros x Precio/Litro)
     const [zodiacFecha, setZodiacFecha] = useState('')
     const [zodiacLitros, setZodiacLitros] = useState('')
-    const [zodiacImporte, setZodiacImporte] = useState('')
+    const [zodiacPrecioLitro, setZodiacPrecioLitro] = useState('')
     const [zodiacConcepto, setZodiacConcepto] = useState('Repostaje gasolina 95')
 
+    const zodiacImporteCalculado = Number(zodiacLitros) > 0 && Number(zodiacPrecioLitro) > 0
+        ? Number((Number(zodiacLitros) * Number(zodiacPrecioLitro)).toFixed(2))
+        : 0
+
+ 
     useEffect(() => {
         fetch(`${API_URL}/pedaletas`)
             .then((res) => {
@@ -80,6 +85,7 @@ function App() {
                 console.error(err)
             })
     }, [])
+
 
     useEffect(() => {
         if (vista !== 'panel' || !usuarioStaff) return
@@ -115,7 +121,7 @@ function App() {
         }
     }
 
-    // Tarifas reales: Normales (15€ / 20€) | Tobogán (18€ / 25€)
+    // Tarifas : Normales (15€ / 20€) | Tobogán (18€ / 25€)
     const calcularPrecio = (pedaleta, minutos) => {
         const esTobogan = pedaleta?.tipo?.toLowerCase().includes('tobog')
         if (esTobogan) {
@@ -147,7 +153,7 @@ function App() {
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
-    // Envío real a POST /api/reservas
+
     const enviarReserva = async (e) => {
         e.preventDefault()
         setEnviando(true)
@@ -204,7 +210,8 @@ function App() {
         }
     }
 
-    // ==================== LOGIN PRIVADO STAFF ====================
+    // LOGIN PRIVADO STAFF
+ 
     const iniciarSesionStaff = async (e) => {
         e.preventDefault()
         setAuthError(null)
@@ -241,6 +248,7 @@ function App() {
         setVista('inicio')
     }
 
+
     const cambiarEstadoReserva = async (reserva, nuevoEstado) => {
         const actualizada = { ...reserva, estado: nuevoEstado }
         const res = await fetch(`${API_URL}/reservas/${reserva.id}`, {
@@ -253,6 +261,7 @@ function App() {
         }
     }
 
+
     const eliminarReserva = async (id) => {
         if (!window.confirm(`¿Eliminar definitivamente la reserva #${id}?`)) return
         const res = await fetch(`${API_URL}/reservas/${id}`, { method: 'DELETE' })
@@ -260,6 +269,7 @@ function App() {
             setReservas((prev) => prev.filter((r) => r.id !== id))
         }
     }
+
 
     const alternarEstadoPedaleta = async (pedaleta) => {
         const actualizada = { ...pedaleta, activa: !pedaleta.activa }
@@ -273,12 +283,18 @@ function App() {
         }
     }
 
+
     const crearGastoZodiac = async (e) => {
         e.preventDefault()
+
+        const ahoraLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+            .toISOString()
+            .slice(0, 19)
+
         const payload = {
-            fecha: zodiacFecha ? `${zodiacFecha}:00` : new Date().toISOString().slice(0, 19),
+            fecha: zodiacFecha ? `${zodiacFecha}:00` : ahoraLocal,
             litros: Number(zodiacLitros),
-            importeEuros: Number(zodiacImporte),
+            importeEuros: zodiacImporteCalculado,
             concepto: zodiacConcepto.trim()
         }
 
@@ -292,10 +308,11 @@ function App() {
             const creado = await res.json()
             setGastosZodiac((prev) => [creado, ...prev])
             setZodiacLitros('')
-            setZodiacImporte('')
+            setZodiacPrecioLitro('')
         }
     }
 
+    // ENDPOINT DELETE (9B/9): Borrar un registro de gasto de la Zodiac (Botón "Borrar" en tabla Zodiac) -> GastosZodiacController [HttpDelete("{id}")]
     const eliminarGastoZodiac = async (id) => {
         if (!window.confirm('¿Borrar este registro de gasto de la Zodiac?')) return
         const res = await fetch(`${API_URL}/gastoszodiac/${id}`, { method: 'DELETE' })
@@ -490,7 +507,7 @@ function App() {
                         </div>
                     </section>
 
-                    {/* Galería visual con tus fotos reales e Instagram */}
+                    {/* Galería visual e Instagram */}
                     <section className="seccion" style={{ paddingTop: '0.5rem' }}>
                         <div className="seccion-cabecera">
                             <span className="seccion-tag">Playa de La Concha</span>
@@ -543,7 +560,7 @@ function App() {
                 </div>
             )}
 
-            {/* ==================== VISTA 2: CATÁLOGO CON PESTAÑAS DINÁMICAS ==================== */}
+            {/* VISTA 2: CATÁLOGO CON PESTAÑAS DINÁMICAS  */}
             {vista === 'flota' && (
                 <section className="seccion vista-animada">
                     <div className="seccion-cabecera">
@@ -627,7 +644,7 @@ function App() {
                 </section>
             )}
 
-            {/* ==================== VISTA 3: FORMULARIO DE RESERVA REAL ==================== */}
+            {/*  VISTA 3: FORMULARIO DE RESERVA  */}
             {vista === 'reservar' && (
                 <section className="seccion vista-animada">
                     <div className="reserva-contenedor">
@@ -741,9 +758,11 @@ function App() {
                                     <label>Nombre y apellidos</label>
                                     <input
                                         type="text"
-                                        placeholder="Ej. Laura García"
+                                        placeholder="Ej. Diego Alonso"
                                         value={clienteNombre}
                                         onChange={(e) => setClienteNombre(e.target.value)}
+                                        pattern="^\S+\s+\S+.*"
+                                        title="Por favor, introduce tu nombre y al menos tu primer apellido"
                                         required
                                     />
                                 </div>
@@ -752,9 +771,14 @@ function App() {
                                     <label>Teléfono de contacto</label>
                                     <input
                                         type="tel"
-                                        placeholder="Ej. 600 123 456"
+                                        inputMode="numeric"
+                                        pattern="[0-9]{9}"
+                                        minLength={9}
+                                        maxLength={9}
+                                        title="El teléfono debe tener exactamente 9 dígitos"
+                                        placeholder="Ej. 600123456"
                                         value={clienteTelefono}
-                                        onChange={(e) => setClienteTelefono(e.target.value)}
+                                        onChange={(e) => setClienteTelefono(e.target.value.replace(/\D/g, ''))}
                                         required
                                     />
                                 </div>
@@ -1107,6 +1131,7 @@ function App() {
                                         <input
                                             type="number"
                                             step="0.01"
+                                            min="0.01"
                                             placeholder="Ej. 22.5"
                                             value={zodiacLitros}
                                             onChange={(e) => setZodiacLitros(e.target.value)}
@@ -1115,15 +1140,32 @@ function App() {
                                     </div>
 
                                     <div className="campo">
-                                        <label>Importe (€)</label>
+                                        <label>Precio por litro (€/L)</label>
                                         <input
                                             type="number"
-                                            step="0.01"
-                                            placeholder="Ej. 36.80"
-                                            value={zodiacImporte}
-                                            onChange={(e) => setZodiacImporte(e.target.value)}
+                                            step="0.001"
+                                            min="0.001"
+                                            placeholder="Ej. 1.589"
+                                            value={zodiacPrecioLitro}
+                                            onChange={(e) => setZodiacPrecioLitro(e.target.value)}
                                             required
                                         />
+                                    </div>
+
+                                    <div style={{
+                                        padding: '0.75rem 1rem',
+                                        background: '#f1f5f9',
+                                        borderRadius: '10px',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        fontWeight: '700',
+                                        color: '#06283d'
+                                    }}>
+                                        <span>Total calculado:</span>
+                                        <span style={{ color: '#dc2626', fontSize: '1.1rem' }}>
+                                            {zodiacImporteCalculado.toFixed(2)} €
+                                        </span>
                                     </div>
 
                                     <div className="campo">
