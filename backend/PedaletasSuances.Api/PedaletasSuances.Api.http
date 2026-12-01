@@ -1,0 +1,26 @@
+@PedaletasSuances.Api_HostAddress = https://localhost:7192
+
+### 1. Consultar toda la flota (GET)
+GET {{PedaletasSuances.Api_HostAddress}}/api/pedaletas
+Accept: application/json
+
+### 2. Consultar todas las reservas (GET)
+GET {{PedaletasSuances.Api_HostAddress}}/api/reservas
+Accept: application/json
+
+### 3. Crear reserva y probar colisión 409 Conflict (POST)
+POST {{PedaletasSuances.Api_HostAddress}}/api/reservas
+Content-Type: application/json
+
+{
+  "pedaletaId": 1,
+  "nombreCliente": "Demo Clase",
+  "telefonoCliente": "600112233",
+  "fechaHoraInicio": "2026-12-10T12:00:00",
+  "duracionMinutos": 60,
+  "precioTotal": 20,
+  "canal": "Online",
+  "estado": "Pendiente"
+}
+
+###
